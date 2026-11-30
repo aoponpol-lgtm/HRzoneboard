@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZoneBoard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="banner" class="banner" hidden></div>
+
+<header class="topbar">
+  <div class="brand">ZONE<span>BOARD</span></div>
+  <div id="timer" class="timer">00:00</div>
+  <div class="actions">
+    <button id="btnStart" class="btn primary">▶ เริ่ม</button>
+    <button id="btnEnd" class="btn" disabled>■ จบ</button>
+    <button id="btnAdd" class="btn">+ เพิ่มคน</button>
+    <button id="btnMute" class="btn icon" title="เปิด/ปิดเสียงทั้งหมด">🔊</button>
+    <button id="btnSettings" class="btn icon" title="ตั้งค่า">⚙</button>
+    <button id="btnFull" class="btn icon" title="เต็มจอ">⛶</button>
+  </div>
+</header>
+
+<main id="board" class="board"></main>
+
+<section id="empty" class="empty" hidden>
+  <h1>ยังไม่มีใครบนกระดาน</h1>
+  <p>เพิ่มคน กรอกข้อมูล แล้วเชื่อมต่อสายคาดอกผ่าน Bluetooth</p>
+  <button id="btnAddFirst" class="btn primary big">+ เพิ่มคนแรก</button>
+  <p class="muted">อยากลองก่อนไหม? <a href="?sim=1">เปิดโหมดจำลอง 6 คน</a></p>
+</section>
+
+<div id="toast" class="toast" hidden></div>
+
+<!-- การ์ด 1 ใบ -->
+<template id="cardTpl">
+  <article class="card" data-zone="0" data-state="idle">
+    <header class="card-top">
+      <span class="dot" title=""></span>
+      <h2 class="name"></h2>
+      <span class="zbadge">Z-</span>
+    </header>
+    <div class="card-main">
+      <div class="heart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <span class="bpm">--</span>
+      </div>
+      <div class="pct"><span class="pctv">--</span><small>%</small></div>
+    </div>
+    <div class="cue"></div>
+    <div class="stats">
+      <span>avg <b class="avg">--</b></span>
+      <span>max <b class="max">--</b></span>
+      <span><b class="kcal">0</b> kcal</span>
+    </div>
+    <canvas class="spark"></canvas>
+    <div class="zbar"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="status"></div>
+    <div class="connect">
+      <button class="btn primary big act-connect">🔗 เชื่อมต่อสายคาด</button>
+      <span class="hint"></span>
+    </div>
+    <div class="card-actions">
+      <button class="mini act-mute" title="ปิด/เปิดเสียงคนนี้">🔔</button>
+      <button class="mini act-edit" title="แก้ไขข้อมูล">✎</button>
+      <button class="mini act-remove" title="นำออกจากกระดาน">✕</button>
+    </div>
+  </article>
+</template>
+
+<!-- โปรไฟล์ -->
+<dialog id="dlgProfile">
+  <form id="pfForm" method="dialog">
+    <h3 id="pfTitle">เพิ่มคน</h3>
+    <label id="pfPickWrap" class="full">เลือกจากโปรไฟล์ที่บันทึกไว้
+      <select id="pfPick"></select>
+    </label>
+    <div class="grid2">
+      <label class="full">ชื่อที่แสดง *<input name="pname" required maxlength="20" autocomplete="off"></label>
+      <label>เพศ
+        <select name="sex"><option value="M">ชาย</option><option value="F">หญิง</option></select>
+      </label>
+      <label>อายุ (ปี) *<input name="age" type="number" min="10" max="100" required></label>
+      <label>น้ำหนัก (กก.)<input name="weight" type="number" min="20" max="250" step="0.1"></label>
+      <label>ส่วนสูง (ซม.)<input name="height" type="number" min="100" max="230"></label>
+      <label>ชีพจรขณะพัก (RHR)
+        <span class="row"><input name="rhr" type="number" min="30" max="120" placeholder="ไม่บังคับ">
+        <button type="button" id="btnRhr" class="btn small">วัด</button></span>
+        <small id="rhrHint" class="muted">กรอกแล้วจะใช้สูตร Karvonen</small>
+      </label>
+      <label>MaxHR (ถ้ารู้ค่าจริง)<input name="maxHr" type="number" min="120" max="230" placeholder="คำนวณจากอายุ"></label>
+    </div>
+
+    <fieldset>
+      <legend>เสียงเตือน</legend>
+      <label>โหมด
+        <select name="mode">
+          <option value="off">ปิด</option>
+          <option value="touch">แตะโซน — ดังเมื่อเข้าโซนที่เลือก</option>
+          <option value="hold">ประคองโซน — ดังเมื่อหลุดช่วง</option>
+        </select>
+      </label>
+      <div id="touchOpts" class="chips">
+        <label><input type="checkbox" name="tz" value="1">Z1</label>
+        <label><input type="checkbox" name="tz" value="2">Z2</label>
+        <label><input type="checkbox" name="tz" value="3">Z3</label>
+        <label><input type="checkbox" name="tz" value="4">Z4</label>
+        <label><input type="checkbox" name="tz" value="5">Z5</label>
+      </div>
+      <div id="holdOpts" class="row">
+        ให้อยู่ระหว่าง
+        <select name="holdMin"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+        ถึง
+        <select name="holdMax"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+      </div>
+    </fieldset>
+
+    <div id="pfPreview" class="preview"></div>
+
+    <div class="dlg-actions">
+      <button type="button" id="pfDelete" class="btn danger">ลบโปรไฟล์</button>
+      <span class="spacer"></span>
+      <button type="button" id="pfCancel" class="btn">ยกเลิก</button>
+      <button type="submit" class="btn primary">บันทึก</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ตั้งค่า -->
+<dialog id="dlgSettings">
+  <form id="stForm" method="dialog">
+    <h3>ตั้งค่า</h3>
+    <label class="check"><input type="checkbox" name="voice"> พูดชื่อและคำเตือนเป็นภาษาไทย</label>
+    <div class="grid2">
+      <label>ต้องอยู่นอกช่วงกี่วินาทีจึงเตือน<input name="debounceSec" type="number" min="1" max="15"></label>
+      <label>เตือนซ้ำทุกกี่วินาที (โหมดประคอง)<input name="repeatSec" type="number" min="3" max="120"></label>
+    </div>
+    <fieldset>
+      <legend>ขอบล่างของแต่ละโซน (%)</legend>
+      <div class="row zp">
+        <label>Z1<input name="z1" type="number" min="30" max="95"></label>
+        <label>Z2<input name="z2" type="number" min="30" max="95"></label>
+        <label>Z3<input name="z3" type="number" min="30" max="95"></label>
+        <label>Z4<input name="z4" type="number" min="30" max="95"></label>
+        <label>Z5<input name="z5" type="number" min="30" max="99"></label>
+      </div>
+      <small class="muted">ใช้เป็น %MaxHR หรือ %HRR (Karvonen) ตามโปรไฟล์ของแต่ละคน</small>
+    </fieldset>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" id="stCancel" class="btn">ยกเลิก</button>
+      <button type="submit" class="btn primary">บันทึก</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- รายละเอียดรายคน -->
+<dialog id="dlgDetail" class="wide">
+  <h3 id="dtName"></h3>
+  <canvas id="dtChart" class="bigchart"></canvas>
+  <div id="dtInfo" class="preview"></div>
+  <div class="dlg-actions"><span class="spacer"></span><button id="dtClose" class="btn primary">ปิด</button></div>
+</dialog>
+
+<!-- สรุปเซสชัน -->
+<dialog id="dlgSummary" class="wide">
+  <h3>สรุปเซสชัน <span id="smTime" class="brandtxt"></span></h3>
+  <div class="tablewrap"><table id="smTable"></table></div>
+  <div class="dlg-actions"><span class="spacer"></span><button id="smClose" class="btn primary">ปิด</button></div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
