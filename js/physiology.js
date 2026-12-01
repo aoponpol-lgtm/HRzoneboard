@@ -15,8 +15,45 @@ export function estimateMaxHr({ sex, age }) {
   return Math.round(sex === 'F' ? 206 - 0.88 * a : 208 - 0.7 * a);
 }
 
-export function maxHr(p) {
+// ค่าพื้นฐาน: กรอกเอง > สูตร > 190
+export function baseMaxHr(p) {
   return num(p.maxHr) ?? estimateMaxHr(p) ?? 190;
+}
+
+// ค่าที่ใช้จริง = มากกว่าระหว่างค่าพื้นฐานกับค่าที่วัดได้ระหว่างเล่น
+export function maxHr(p) {
+  return Math.max(baseMaxHr(p), num(p.maxHrLearned) ?? 0);
+}
+
+export function maxHrSource(p) {
+  if ((num(p.maxHrLearned) ?? 0) > baseMaxHr(p)) return 'learned';
+  return num(p.maxHr) ? 'manual' : 'formula';
+}
+
+// เรียนรู้ MaxHR: HR ต้องสูงกว่าค่าปัจจุบันต่อเนื่อง HOLD วินาที แล้วใช้ค่าต่ำสุดในช่วงนั้น
+export class MaxHrLearner {
+  constructor({ hold = 5, ceiling = 230, maxJump = 25 } = {}) {
+    Object.assign(this, { hold, ceiling, maxJump });
+    this.reset();
+  }
+
+  reset() {
+    this.run = [];
+    this.prev = null;
+  }
+
+  // เรียกทุก 1 วินาที คืนค่า MaxHR ใหม่ หรือ null
+  push(hr, currentMax) {
+    const jump = this.prev != null && Math.abs(hr - this.prev) > this.maxJump;
+    this.prev = hr;
+    if (!hr || hr > this.ceiling || jump) { this.run = []; return null; }
+    if (hr <= currentMax) { this.run = []; return null; }
+    this.run.push(hr);
+    if (this.run.length < this.hold) return null;
+    const next = Math.min(...this.run.slice(-this.hold));
+    this.run = [];
+    return next > currentMax ? next : null;
+  }
 }
 
 export function zoneMethod(p) {

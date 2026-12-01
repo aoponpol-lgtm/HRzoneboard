@@ -80,6 +80,29 @@ await page.fill('input[name="rhr"]', '');
 assert.match(await page.locator('#pfPreview').textContent(), /%MaxHR/);
 await page.screenshot({ path: (process.env.SHOT || 'shot-board.png').replace('board', 'profile') });
 
+await page.click('#pfCancel');
+
+// เรียนรู้ MaxHR: Christopher (index 3) MaxHR 191 จากสูตร
+const chris = () => page.evaluate(() => { const p = __zb.store.active[3]; return { learned: p.maxHrLearned, status: document.querySelectorAll('.card')[3].querySelector('.status').textContent }; });
+// ยังไม่ได้จับเวลา → ไม่เรียนรู้
+for (let s = 0; s < 7; s++) { await page.evaluate(() => __zb.setHr(3, 197)); await page.clock.runFor(1000); }
+assert.equal((await chris()).learned, null, 'ไม่จับเวลา ต้องไม่เรียนรู้');
+await page.click('#btnStart');
+for (let s = 0; s < 7; s++) { await page.evaluate(() => __zb.setHr(3, 197)); await page.clock.runFor(1000); }
+const c = await chris();
+console.log('christopher', c, await page.evaluate(() => __zb.maxLog));
+assert.equal(c.learned, 197);
+assert.match(c.status, /Max 197 \(วัดจริง\)/);
+assert.equal(await cards.nth(3).locator('.pctv').textContent(), '100');
+await page.waitForTimeout(300);
+await page.screenshot({ path: (process.env.SHOT || 'shot-board.png').replace('board', 'maxhr') });
+// รีเซ็ตในโปรไฟล์
+await cards.nth(3).hover();
+await cards.nth(3).locator('.act-edit').click();
+await page.click('#pfResetMax');
+await page.click('#pfForm button[type="submit"]');
+assert.equal(await page.evaluate(() => __zb.store.active[3].maxHrLearned), null);
+
 assert.deepEqual(errors, [], 'ไม่ควรมี error ใน console');
 console.log('E2E OK');
 await browser.close();

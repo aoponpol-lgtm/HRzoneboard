@@ -92,7 +92,7 @@
         <button type="button" id="btnRhr" class="btn small">วัด</button></span>
         <small id="rhrHint" class="muted">กรอกแล้วจะใช้สูตร Karvonen</small>
       </label>
-      <label>MaxHR (ถ้ารู้ค่าจริง)<input name="maxHr" type="number" min="120" max="230" placeholder="คำนวณจากอายุ"></label>
+      <label>MaxHR (ถ้ารู้ค่าจริง)<input name="maxHr" type="number" min="120" max="230" placeholder="คำนวณจากอายุ + ปรับเองระหว่างเล่น"></label>
     </div>
 
     <fieldset>
@@ -135,6 +135,8 @@
   <form id="stForm" method="dialog">
     <h3>ตั้งค่า</h3>
     <label class="check"><input type="checkbox" name="voice"> พูดชื่อและคำเตือนเป็นภาษาไทย</label>
+    <label class="check"><input type="checkbox" name="fastMode"> โหมดไว — คำนวณ BPM จากทุกจังหวะหัวใจ (RR) ถ้าสายคาดรองรับ เหมาะกับมวย/Circuit</label>
+    <label class="check"><input type="checkbox" name="autoMax"> เรียนรู้ MaxHR อัตโนมัติ (ถ้า HR สูงกว่า MaxHR ต่อเนื่อง 5 วินาที จะอัปเดตค่าและโซนให้)</label>
     <div class="grid2">
       <label>ต้องอยู่นอกช่วงกี่วินาทีจึงเตือน<input name="debounceSec" type="number" min="1" max="15"></label>
       <label>เตือนซ้ำทุกกี่วินาที (โหมดประคอง)<input name="repeatSec" type="number" min="3" max="120"></label>

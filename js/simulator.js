@@ -1,7 +1,7 @@
 // อุปกรณ์จำลอง ใช้ทดสอบหน้าจอและเสียงโดยไม่ต้องมีสายคาด
 // ?sim=1 → ค่า HR ขยับเอง, ?sim=manual → ค่าจะเปลี่ยนเมื่อสั่ง setHr() เท่านั้น (ใช้ในเทสต์)
 
-import { maxHr, num } from './physiology.js';
+import { baseMaxHr, num } from './physiology.js';
 
 export class SimDevice extends EventTarget {
   constructor(profile, { manual = false } = {}) {
@@ -20,7 +20,7 @@ export class SimDevice extends EventTarget {
   _step() {
     const p = this.profile;
     const rest = num(p.rhr) || 65;
-    const max = maxHr(p);
+    const max = baseMaxHr(p);
     this.t += 1;
     const wave = (Math.sin(this.t / this.speed) + 1) / 2; // 0..1
     const spike = Math.sin(this.t / 7) > 0.97 ? 0.12 : 0;

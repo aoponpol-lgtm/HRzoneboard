@@ -1,4 +1,4 @@
-import { zoneBounds, zoneOf, zoneMethod, maxHr, pctOfMax, keytelKcalPerMin, bmi, num } from './physiology.js';
+import { zoneBounds, zoneOf, zoneMethod, maxHr, maxHrSource, baseMaxHr, pctOfMax, keytelKcalPerMin, bmi, num } from './physiology.js';
 import { HrDevice, bluetoothSupport } from './ble.js';
 import { SimDevice, DEMO_PROFILES } from './simulator.js';
 import { AlertPlayer } from './alerts.js';
@@ -14,6 +14,8 @@ const session = new Session();
 const player = new AlertPlayer();
 const rts = new Map(); // profile id → runtime
 const alertLog = [];
+const maxLog = [];
+const MAX_LABEL = { learned: 'วัดจริง', manual: 'กรอกเอง', formula: 'สูตร' };
 const STALE_MS = 5000;
 
 const board = $('#board');
@@ -129,7 +131,7 @@ function updateCard(p, full = false) {
   else if (state === 'connecting') status = STATUS_TEXT[r.status === 'connected' ? 'waiting' : 'connecting'];
   else if (r.status === 'reconnecting') status = STATUS_TEXT.reconnecting;
   else if (state === 'warn') status = STATUS_TEXT.stale;
-  else status = `${r.device?.name || ''} · ${zoneMethod(p) === 'karvonen' ? 'Karvonen' : '%MaxHR'} · Max ${maxHr(p)}`;
+  else status = `${r.device?.rrActive ? '⚡ RR' : SIM ? 'จำลอง' : 'BPM สายคาด'} · ${zoneMethod(p) === 'karvonen' ? 'Karvonen' : '%MaxHR'} · Max ${maxHr(p)} (${MAX_LABEL[maxHrSource(p)]})`;
   el.status.textContent = status;
   el.hint.textContent = p.deviceName ? `ครั้งก่อน: ${p.deviceName}` : '';
 
@@ -152,6 +154,7 @@ new ResizeObserver(() => {
 function attachDevice(p, dev) {
   const r = rt(p.id);
   r.device = dev;
+  dev.fastMode = store.settings.fastMode;
   r.status = dev.status;
   r.hr = null;
   r.lastAt = 0;
@@ -222,6 +225,23 @@ function tick() {
   for (const p of store.active) {
     const r = rt(p.id);
     const fresh = isFresh(r, now);
+
+    // เรียนรู้ MaxHR: HR สูงกว่าค่าปัจจุบันต่อเนื่อง 5 วินาที → อัปเดต
+    // นับเฉพาะค่าใหม่จากสายคาด (ไม่นับค่าเดิมซ้ำตอนสัญญาณขาด)
+    if (running && fresh && st.autoMax) {
+      if (r.learnAt !== r.lastAt) {
+        r.learnAt = r.lastAt;
+        const before = maxHr(p);
+        const next = r.learner.push(r.hr, before);
+        if (next) {
+          p.maxHrLearned = next;
+          store.upsert(p);
+          maxLog.push({ id: p.id, name: p.name, from: before, to: next, t: now });
+          toast(`🔺 ${p.name} MaxHR ใหม่ ${next} (เดิม ${before}) — ปรับโซนให้แล้ว`);
+        }
+      }
+    } else r.learner.reset();
+
     const b = boundsOf(p);
     const zone = fresh ? zoneOf(r.hr, b) : 0;
 
@@ -326,6 +346,7 @@ const dlgP = $('#dlgProfile');
 const form = $('#pfForm');
 const F = form.elements;
 let editingId = null;
+let resetLearned = false;
 let rhrTimer = null;
 
 function fillForm(p) {
@@ -344,6 +365,7 @@ function readForm(base) {
   p.name = F.pname.value.trim();
   p.sex = F.sex.value;
   for (const k of ['age', 'weight', 'height', 'rhr', 'maxHr']) p[k] = num(F[k].value);
+  if (resetLearned) p.maxHrLearned = null;
   p.alert.mode = F.mode.value;
   p.alert.touchZones = [...form.querySelectorAll('input[name="tz"]:checked')].map((c) => +c.value);
   let lo = +F.holdMin.value, hi = +F.holdMax.value;
@@ -372,7 +394,8 @@ function syncFormUi() {
   $('#pfPreview').innerHTML = `
     <div class="meta">
       <span class="tag">${method === 'karvonen' ? 'Karvonen (ใช้ RHR)' : '%MaxHR'}</span>
-      <span>MaxHR <b>${maxHr(p)}</b>${num(p.maxHr) ? ' (กรอกเอง)' : p.sex === 'F' ? ' (Gulati)' : ' (Tanaka)'}</span>
+      <span>MaxHR <b>${maxHr(p)}</b> (${maxHrSource(p) === 'learned' ? 'วัดจริงระหว่างเล่น' : num(p.maxHr) ? 'กรอกเอง' : p.sex === 'F' ? 'สูตร Gulati' : 'สูตร Tanaka'})</span>
+      ${maxHrSource(p) === 'learned' ? `<span>ค่าพื้นฐาน <b>${baseMaxHr(p)}</b> <button type="button" id="pfResetMax" class="btn small">รีเซ็ตค่าที่วัดได้</button></span>` : ''}
       ${num(p.rhr) ? `<span>RHR <b>${p.rhr}</b></span>` : ''}
       ${bm ? `<span>BMI <b>${bm}</b></span>` : ''}
       ${num(p.weight) ? '' : '<span>ใส่น้ำหนักเพื่อคำนวณ kcal</span>'}
@@ -388,6 +411,7 @@ function openProfile(id = null) {
   const p = id ? store.get(id) : newProfile();
   $('#pfTitle').textContent = id ? `แก้ไข: ${p.name}` : 'เพิ่มคน';
   $('#pfDelete').hidden = !id;
+  resetLearned = false;
   const pick = $('#pfPick');
   const inactive = store.inactive;
   $('#pfPickWrap').hidden = !!id || !inactive.length;
@@ -400,9 +424,15 @@ function openProfile(id = null) {
 $('#pfPick').addEventListener('change', (e) => {
   const p = store.get(e.target.value);
   editingId = p ? p.id : null;
+  resetLearned = false;
   fillForm(p || newProfile());
 });
 form.addEventListener('input', syncFormUi);
+$('#pfPreview').addEventListener('click', (e) => {
+  if (!e.target.closest('#pfResetMax')) return;
+  resetLearned = true;
+  syncFormUi();
+});
 $('#pfCancel').addEventListener('click', () => dlgP.close());
 dlgP.addEventListener('close', () => { clearInterval(rhrTimer); rhrTimer = null; });
 
@@ -460,6 +490,8 @@ const sf = $('#stForm');
 $('#btnSettings').addEventListener('click', () => {
   const s = store.settings;
   sf.voice.checked = s.voice;
+  sf.autoMax.checked = s.autoMax;
+  sf.fastMode.checked = s.fastMode;
   sf.debounceSec.value = s.debounceSec;
   sf.repeatSec.value = s.repeatSec;
   s.zonePcts.forEach((v, i) => (sf[`z${i + 1}`].value = v));
@@ -472,11 +504,14 @@ sf.addEventListener('submit', (e) => {
   if (z.some((v, i) => i && v <= z[i - 1])) { toast('ขอบโซนต้องเรียงจากน้อยไปมาก'); return; }
   Object.assign(store.settings, {
     voice: sf.voice.checked,
+    autoMax: sf.autoMax.checked,
+    fastMode: sf.fastMode.checked,
     debounceSec: Math.max(1, +sf.debounceSec.value || 3),
     repeatSec: Math.max(3, +sf.repeatSec.value || 10),
     zonePcts: z,
   });
   store.save();
+  for (const r of rts.values()) if (r.device) r.device.fastMode = store.settings.fastMode;
   dlgS.close();
   tick();
 });
@@ -581,6 +616,7 @@ window.__zb = {
   store,
   session,
   alertLog,
+  maxLog,
   rt: (i) => rt(store.active[i].id),
   setHr: (i, hr) => rt(store.active[i].id).device?.emit?.(hr),
   tick,

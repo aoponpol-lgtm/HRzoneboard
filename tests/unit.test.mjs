@@ -1,7 +1,7 @@
 // node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { maxHr, zoneBounds, zoneOf, keytelKcalPerMin, bmi, pctOfMax } from '../js/physiology.js';
+import { maxHr, baseMaxHr, maxHrSource, MaxHrLearner, zoneBounds, zoneOf, keytelKcalPerMin, bmi, pctOfMax } from '../js/physiology.js';
 import { parseHeartRate } from '../js/ble.js';
 import { AlertEngine } from '../js/alerts.js';
 
@@ -73,4 +73,24 @@ test('โหมดประคองโซน: low/high, เตือนซ้�
     [25, 'high', 4],
   ]);
   assert.equal(e.cue, 'high');
+});
+
+test('maxHr ใช้ค่าที่วัดได้เมื่อสูงกว่าค่าพื้นฐาน', () => {
+  assert.equal(maxHr({ sex: 'M', age: 30, maxHrLearned: 195 }), 195);
+  assert.equal(maxHr({ sex: 'M', age: 30, maxHrLearned: 180 }), 187); // ต่ำกว่าสูตร → ใช้สูตร
+  assert.equal(baseMaxHr({ sex: 'M', age: 30, maxHrLearned: 195 }), 187);
+  assert.equal(maxHrSource({ sex: 'M', age: 30, maxHrLearned: 195 }), 'learned');
+  assert.equal(maxHrSource({ sex: 'M', age: 30, maxHr: 200, maxHrLearned: 195 }), 'manual');
+  assert.equal(maxHrSource({ sex: 'M', age: 30 }), 'formula');
+  // โซน Karvonen ขยับตาม MaxHR ใหม่
+  assert.deepEqual(zoneBounds({ sex: 'M', age: 30, rhr: 60, maxHrLearned: 197 }), [129, 142, 156, 170, 183, 197]);
+});
+
+test('MaxHrLearner', () => {
+  const run = (seq, max = 187) => { const l = new MaxHrLearner(); let out = null; for (const hr of seq) { const n = l.push(hr, max); if (n) out = n; } return out; };
+  assert.equal(run([185, 189, 190, 191, 190]), null);              // เกินแค่ 4 วินาที
+  assert.equal(run([185, 189, 192, 191, 190, 193]), 189);          // ครบ 5 วินาที → ค่าต่ำสุดในช่วง
+  assert.equal(run([180, 189, 190, 186, 191, 192, 190]), null);    // หลุดลงกลางทาง → เริ่มนับใหม่
+  assert.equal(run([160, 190, 191, 192, 193, 194]), null);         // กระโดด +30 → ไม่นับค่านั้น เหลือ 4 วินาที
+  assert.equal(run([235, 236, 237, 238, 239]), null);              // เกิน 230 = สัญญาณเพี้ยน
 });

@@ -2,6 +2,7 @@
 
 import { DEFAULT_ZONE_PCTS } from './physiology.js';
 import { AlertEngine } from './alerts.js';
+import { MaxHrLearner } from './physiology.js';
 
 export const MAX_ATHLETES = 6;
 export const LIVE_WINDOW = 300; // วินาทีที่แสดงในกราฟเล็ก
@@ -11,7 +12,7 @@ function uid() {
 }
 
 export function defaultSettings() {
-  return { voice: true, muted: false, debounceSec: 3, repeatSec: 10, zonePcts: [...DEFAULT_ZONE_PCTS] };
+  return { voice: true, autoMax: true, fastMode: true, muted: false, debounceSec: 2, repeatSec: 10, zonePcts: [...DEFAULT_ZONE_PCTS] };
 }
 
 export function newProfile() {
@@ -24,6 +25,7 @@ export function newProfile() {
     height: null,
     rhr: null,
     maxHr: null,
+    maxHrLearned: null,
     active: true,
     muted: false,
     deviceName: '',
@@ -45,6 +47,7 @@ export function newRuntime() {
     hist: [],
     stats: emptyStats(),
     engine: new AlertEngine(),
+    learner: new MaxHrLearner(),
     cue: null,
     el: null,
   };
@@ -56,7 +59,10 @@ export class Store {
     let data = null;
     try { data = JSON.parse(localStorage.getItem(key)); } catch { /* ignore */ }
     this.profiles = Array.isArray(data?.profiles) ? data.profiles : [];
-    this.settings = { ...defaultSettings(), ...(data?.settings || {}) };
+    const saved = data?.settings || {};
+    // ย้ายค่าเก่า: เวอร์ชันก่อนรอ 3 วินาทีก่อนเตือน → ลดเป็น 2 วินาทีสำหรับคลาสมวย/Circuit
+    if (saved.fastMode === undefined && saved.debounceSec === 3) saved.debounceSec = 2;
+    this.settings = { ...defaultSettings(), ...saved };
   }
 
   save() {
