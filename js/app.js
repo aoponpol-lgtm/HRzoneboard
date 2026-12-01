@@ -1,10 +1,11 @@
-import { zoneBounds, zoneOf, zoneMethod, maxHr, maxHrSource, baseMaxHr, pctOfMax, keytelKcalPerMin, bmi, num } from './physiology.js';
-import { HrDevice, bluetoothSupport } from './ble.js';
-import { SimDevice, DEMO_PROFILES } from './simulator.js';
-import { AlertPlayer } from './alerts.js';
-import { Store, newProfile, newRuntime, emptyStats, MAX_ATHLETES, LIVE_WINDOW } from './athletes.js';
-import { Session, fmtTime } from './session.js';
-import { drawSpark, drawBig, zoneColors } from './chart.js';
+import { zoneBounds, zoneOf, zoneMethod, maxHr, maxHrSource, baseMaxHr, pctOfMax, keytelKcalPerMin, bmi, num } from './physiology.js?v=1.4.0';
+import { HrDevice, bluetoothSupport } from './ble.js?v=1.4.0';
+import { SimDevice, DEMO_PROFILES } from './simulator.js?v=1.4.0';
+import { AlertPlayer } from './alerts.js?v=1.4.0';
+import { Store, newProfile, newRuntime, emptyStats, MAX_ATHLETES, LIVE_WINDOW } from './athletes.js?v=1.4.0';
+import { Session, fmtTime } from './session.js?v=1.4.0';
+import { drawSpark, drawBig, zoneColors } from './chart.js?v=1.4.0';
+import { APP_VERSION, APP_DATE } from './version.js?v=1.4.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -595,6 +596,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- init ----------
+$('#ver').textContent = `v${APP_VERSION}`;
+$('#stVer').textContent = `เวอร์ชัน ${APP_VERSION} (${APP_DATE})`;
 if (SIM && !store.profiles.length) {
   for (const d of DEMO_PROFILES) store.upsert({ ...newProfile(), ...d });
   store.profiles[0].alert = { mode: 'hold', touchZones: [4, 5], holdMin: 2, holdMax: 3 };
@@ -613,6 +616,7 @@ setInterval(tick, 1000);
 
 // สำหรับทดสอบอัตโนมัติ
 window.__zb = {
+  version: APP_VERSION,
   store,
   session,
   alertLog,

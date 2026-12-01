@@ -1,6 +1,6 @@
 // กราฟวาดด้วย <canvas>: เส้นเล็กในการ์ด และกราฟใหญ่ที่มีแถบสีตามโซน
 
-import { LIVE_WINDOW } from './athletes.js';
+import { LIVE_WINDOW } from './athletes.js?v=1.4.0';
 
 function fit(c) {
   const dpr = window.devicePixelRatio || 1;

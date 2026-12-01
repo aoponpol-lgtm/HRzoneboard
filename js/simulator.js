@@ -1,7 +1,7 @@
 // อุปกรณ์จำลอง ใช้ทดสอบหน้าจอและเสียงโดยไม่ต้องมีสายคาด
 // ?sim=1 → ค่า HR ขยับเอง, ?sim=manual → ค่าจะเปลี่ยนเมื่อสั่ง setHr() เท่านั้น (ใช้ในเทสต์)
 
-import { baseMaxHr, num } from './physiology.js';
+import { baseMaxHr, num } from './physiology.js?v=1.4.0';
 
 export class SimDevice extends EventTarget {
   constructor(profile, { manual = false } = {}) {

@@ -9,10 +9,13 @@ const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && !/fonts\.g/.test(m.text()) && errors.push(m.text()));
+page.on('response', (r) => r.status() >= 400 && !/fonts\.g/.test(r.url()) && errors.push(`${r.status()} ${r.url()}`));
 await page.clock.install();
 await page.goto(URL);
 await page.waitForSelector('.card');
 
+assert.equal(await page.locator('#ver').textContent(), 'v1.4.0', 'ต้องแสดงเลขเวอร์ชัน');
+assert.ok(await page.locator('.brand img.logo').evaluate((i) => i.complete && i.naturalWidth > 0), 'โลโก้ต้องโหลดได้');
 const cards = page.locator('.card');
 assert.equal(await cards.count(), 6, 'ต้องมี 6 การ์ด');
 

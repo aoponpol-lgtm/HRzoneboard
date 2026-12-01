@@ -1,8 +1,8 @@
 // โปรไฟล์ผู้ใช้ + การตั้งค่า เก็บใน localStorage
 
-import { DEFAULT_ZONE_PCTS } from './physiology.js';
-import { AlertEngine } from './alerts.js';
-import { MaxHrLearner } from './physiology.js';
+import { DEFAULT_ZONE_PCTS } from './physiology.js?v=1.4.0';
+import { AlertEngine } from './alerts.js?v=1.4.0';
+import { MaxHrLearner } from './physiology.js?v=1.4.0';
 
 export const MAX_ATHLETES = 6;
 export const LIVE_WINDOW = 300; // วินาทีที่แสดงในกราฟเล็ก

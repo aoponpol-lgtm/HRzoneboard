@@ -1,6 +1,6 @@
 // เชื่อมต่อสายคาดอกผ่าน Web Bluetooth (Heart Rate Service มาตรฐาน 0x180D / 0x2A37)
 
-import { FastHr } from './rr.js';
+import { FastHr } from './rr.js?v=1.4.0';
 
 export const HR_SERVICE = 'heart_rate';
 export const HR_CHAR = 'heart_rate_measurement';
